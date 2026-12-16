@@ -267,12 +267,26 @@ async function loadMarks(cid,force){
   for(const q of queue)if(q.kind==='mark'&&q.classId===cid&&q.action==='put')fresh[q.key]=q.data;
   if(marksFor===cid){marks=fresh;render(true)}}catch(e){toast('Không đọc được kết quả đã chấm, cô kiểm tra mục Cài đặt');marksFor=''}}
 function subscribeMarks(cid){if(marksFor!==cid){marks={};loadMarks(cid)}}
-async function loadClasses(){
- try{const items=await listItems('class');const fresh={};for(const it of items)fresh[it.key]=it.data;
-  for(const q of queue)if(q.kind==='class'){if(q.action==='put')fresh[q.key]=q.data;else delete fresh[q.key]}
-  classes=fresh;const n=P.reduce((a,p)=>a+p.L.length,0);
-  $('#status').textContent=`Bộ tiêu chí: ${P.length} môn – khối, ${n} tiết · ${clsList().length} lớp.`;setSync();render()}
- catch(e){$('#status').textContent='Chưa đọc được dữ liệu từ Google Sheet. Cô kiểm tra địa chỉ và mã bí mật ở mục Cài đặt.'}}
+function withQueue(base){const fresh={...base};for(const q of queue)if(q.kind==='class'){if(q.action==='put')fresh[q.key]=q.data;else delete fresh[q.key]}return fresh}
+function clsStatus(extra){const n=P.reduce((a,p)=>a+p.L.length,0);$('#status').textContent=`Bộ tiêu chí: ${P.length} môn – khối, ${n} tiết · ${clsList().length} lớp`+(extra||'.')}
+function showCachedClasses(){const c=LSget('sdg-cls-cache',null);if(!c||!CFG.url)return;classes=withQueue(c);clsStatus(' (đang cập nhật từ Google Sheet…)');render()}
+let loadingCls=false;
+async function loadClasses(quiet){if(loadingCls)return;loadingCls=true;
+ try{const items=await listItems('class');const base={};for(const it of items)base[it.key]=it.data;
+  if(CFG.url)LSset('sdg-cls-cache',base);
+  const fresh=withQueue(base);const same=JSON.stringify(fresh)===JSON.stringify(classes);classes=fresh;
+  clsStatus();setSync();if(!quiet||!same)render()}
+ catch(e){if(!quiet){const c=LSget('sdg-cls-cache',null);
+  if(c&&CFG.url){classes=withQueue(c);clsStatus(' (bản lưu trên máy, chưa đọc được Google Sheet).');render()}
+  else $('#status').textContent='Chưa đọc được dữ liệu từ Google Sheet. Cô kiểm tra địa chỉ và mã bí mật ở mục Cài đặt.'}}
+ finally{loadingCls=false}}
+// Đưa dữ liệu tạo lúc chưa nối Sheet (lưu tạm trên máy) lên Sheet chung, tự động
+function pushLocal(){if(!CFG.url||!CFG.token)return 0;const ents=Object.entries(localKV());if(!ents.length)return 0;
+ for(const [key,v] of ents){if(!queue.some(q=>q.key===key)){queue.push({action:'put',kind:v.kind,key,classId:v.classId||'',data:v.data})}}
+ LSset('sdg-queue',queue);localStorage.removeItem('sdg-local');setSync();flush();return ents.length}
+// Giáo viên khác thêm hoặc sửa lớp: app tự tải lại danh sách khi cô quay lại trang và mỗi phút một lần
+function watchClasses(){const tick=()=>{if(CFG.url&&CFG.token&&document.visibilityState==='visible'&&!queue.length)loadClasses(true)};
+ document.addEventListener('visibilitychange',tick);window.addEventListener('focus',tick);setInterval(tick,60000)}
 let local={};
 const markId=(cid,lid,date)=>(cid+'__'+lid+'__'+date).replace(/\./g,'-');
 function getMark(cid,lid,date){const id=markId(cid,lid,date);return local[id]||marks[id]||null}
@@ -298,7 +312,7 @@ function rClasses(){
  <div id="c-list">${c.students.map((s,i)=>`<div class="stu"><span class="muted" style="width:28px">${i+1}</span><input data-sid="${esc(s.id)}" value="${esc(s.name)}" aria-label="Tên học sinh ${i+1}" style="flex:1 1 200px"><button class="btn warn" data-del="${esc(s.id)}">Xóa</button></div>`).join('')||'<p class="muted">Chưa có học sinh.</p>'}</div>
  <div class="row" style="margin-top:14px"><button class="btn ghost" id="c-ren">Đổi tên lớp</button><button class="btn warn" id="c-delcls">Xóa lớp</button></div>`;
 }
-function saveClass(c){classes[c.id]=c;saveDoc('class',c.id,c);render()}
+function saveClass(c){classes[c.id]=c;saveDoc('class',c.id,c);if(CFG.url){const b=LSget('sdg-cls-cache',{});b[c.id]=c;LSset('sdg-cls-cache',b)}render()}
 $('#c-add').onclick=()=>{const n=$('#c-name').value.trim();if(!n)return toast('Cô nhập tên lớp');
  const c={id:uid(),name:n,grade:+$('#c-grade').value,students:[],created:Date.now()};S.cls=c.id;$('#c-name').value='';$('#c-edit').dataset.cls='';saveClass(c);toast('Đã thêm lớp '+n)};
 $('#c-pick').onchange=e=>{S.cls=e.target.value;$('#c-edit').dataset.cls='';saveUI();render()};
@@ -309,10 +323,10 @@ $('#c-edit').addEventListener('click',e=>{const c=classes[S.cls];if(!c)return;co
   const n={...c,students:c.students.filter(x=>x.id!==t.dataset.del)};$('#c-edit').dataset.cls='';saveClass(n);toast('Đã xóa '+(s?.name||''))}
  if(t.id==='c-ren'){const inp=document.createElement('input');inp.value=c.name;inp.id='c-renv';t.replaceWith(inp);inp.focus();inp.onchange=()=>{const v=inp.value.trim();if(v){$('#c-edit').dataset.cls='';saveClass({...c,name:v})}}}
  if(t.id==='c-delcls'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Bấm lần nữa: xóa lớp (kết quả đã chấm vẫn giữ)';return}
-  delete classes[c.id];delDoc('class',c.id);S.cls='';$('#c-edit').dataset.cls='';render()}
+  delete classes[c.id];delDoc('class',c.id);{const b=LSget('sdg-cls-cache',{});delete b[c.id];LSset('sdg-cls-cache',b)}S.cls='';$('#c-edit').dataset.cls='';render()}
 });
 $('#c-edit').addEventListener('change',e=>{const t=e.target;const c=classes[S.cls];if(!c||!t.dataset.sid)return;const v=t.value.trim();if(!v)return;
- classes[c.id]={...c,students:c.students.map(s=>s.id===t.dataset.sid?{...s,name:v}:s)};saveDoc('class',c.id,classes[c.id]);toast('Đã đổi tên')});
+ saveClass({...c,students:c.students.map(s=>s.id===t.dataset.sid?{...s,name:v}:s)});toast('Đã đổi tên')});
 
 /* ---------- mark view ---------- */
 function ctxBanner(c,p,L){return `<div class="ctx" style="background:var(--${p.s})"><strong>${esc(c.name)} · ${esc(p.n)}</strong><span>Tuần ${L.w}${L.t?' · tiết '+esc(L.t):''} · ${esc(L.b)}</span><span>Ngày ${vnDate(S.date)}</span></div>`}
@@ -466,7 +480,7 @@ $('#g-save').onclick=async()=>{const url=$('#g-url').value.trim(),token=$('#g-to
  const old={...CFG};CFG={url,token};
  if(!url){LSset('sdg-cfg',CFG);$('#g-msg').textContent='Đã tắt Google Sheet; app lưu tạm trên máy này.';marksFor='';loadClasses();return}
  $('#g-msg').textContent='Đang kiểm tra…';
- try{await api({action:'ping'});LSset('sdg-cfg',CFG);$('#g-msg').textContent='Kết nối được. Từ giờ dữ liệu lưu vào Google Sheet của cô.';marksFor='';loadClasses()}
+ try{await api({action:'ping'});LSset('sdg-cfg',CFG);const k=pushLocal();$('#g-msg').textContent='Kết nối được. Từ giờ dữ liệu lưu vào Google Sheet của cô.'+(k?` Đang chuyển ${k} mục tạm trên máy lên Sheet.`:'');marksFor='';loadClasses()}
  catch(e){CFG=old;$('#g-msg').textContent=e.message==='token'?'Mã bí mật chưa khớp với TOKEN trong Code.gs.':'Chưa kết nối được. Cô kiểm tra địa chỉ Web app và quyền truy cập Bất kỳ ai.'}};
 $('#g-link').onclick=()=>{if(!CFG.url||!CFG.token){$('#g-msg').textContent='Cô nối Google Sheet ở trên trước, rồi mới tạo link mở nhanh.';return}
  const link=location.origin+location.pathname+'#ket-noi='+encodeURIComponent(JSON.stringify({u:CFG.url,t:CFG.token}));
@@ -485,9 +499,8 @@ function readHashCfg(){const m=location.hash.match(/^#ket-noi=(.+)$/);if(!m)retu
   if(!o.u||!o.t||!/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u))throw 0;
   CFG={url:o.u,token:o.t};LSset('sdg-cfg',CFG);return true}catch(e){toast('Link mở nhanh không đúng, cô tạo lại link trong mục Cài đặt');return false}}
 $('#g-push').onclick=()=>{if(!CFG.url){$('#g-msg').textContent='Cô nối Google Sheet trước.';return}
- const kv=localKV();const ents=Object.entries(kv);if(!ents.length){$('#g-msg').textContent='Không có dữ liệu tạm trên máy này.';return}
- for(const [key,v] of ents)enqueue({action:'put',kind:v.kind,key,classId:v.classId||'',data:v.data});
- $('#g-msg').textContent=`Đang gửi ${ents.length} mục lên Google Sheet…`;setTimeout(()=>{marksFor='';loadClasses()},3000)};
+ const k=pushLocal();if(!k){$('#g-msg').textContent='Không có dữ liệu tạm trên máy này, mọi thứ đã ở Google Sheet.';return}
+ $('#g-msg').textContent=`Đang gửi ${k} mục lên Google Sheet…`;setTimeout(()=>{marksFor='';loadClasses()},3000)};
 $('#refresh').onclick=()=>{marksFor='';loadClasses();if(S.cls)loadMarks(S.cls,true)};
 
 /* ---------- csv ---------- */
@@ -519,7 +532,7 @@ function render(soft){if(!P.length)return;
  show(S.view);setSync();
  if(CFG.url&&!CFG.token){$('#status').textContent='Đang chờ mật khẩu để mở dữ liệu…';await unlock()}
  if(fromLink){try{await api({action:'ping'});toast('Máy này đã nối với Google Sheet của cô')}catch(e){toast(e.message==='token'?'Mã bí mật trong link không khớp, cô tạo lại link':'Chưa kết nối được, cô kiểm tra mục Cài đặt')}}
- await loadClasses();flush();
+ showCachedClasses();await loadClasses();pushLocal();flush();watchClasses();
 })();
 }
 </script>

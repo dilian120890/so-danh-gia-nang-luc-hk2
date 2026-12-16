@@ -40,3 +40,10 @@ Hàng là học sinh, mỗi buổi chấm là một nhóm cột: tiêu chí đã
 Tab DuLieu vẫn là dữ liệu gốc của app, cô đừng sửa tay. Tab ẩn _Nhan giữ tên bài và tên tiêu chí.
 Menu Sổ đánh giá > Làm mới các bảng lớp – môn dựng lại toàn bộ các tab khi cần.
 Sau khi dán Code.gs mới: Triển khai > Quản lý các lần triển khai > bút chì > Phiên bản: Phiên bản mới > Triển khai. Link /exec giữ nguyên.
+
+## Danh sách lớp dùng chung, tự lưu
+- Thêm lớp, thêm, sửa hoặc xóa học sinh, đổi tên lớp: app lưu ngay lên Google Sheet, không có nút lưu riêng.
+- Giáo viên khác mở app (cùng link, cùng mật khẩu) thấy ngay các lớp đã nhập. App tự tải lại danh sách lớp khi quay lại trang và mỗi phút một lần.
+- Mở lại app: lớp hiện ngay từ bản lưu trên máy, rồi cập nhật từ Sheet; mất mạng vẫn thấy lớp.
+- Lớp tạo lúc chưa nối Sheet (lưu tạm trên máy) được tự đưa lên Sheet ngay khi mở khóa.
+- Hai giáo viên cùng sửa một lớp cùng lúc thì bản lưu sau cùng được giữ.
