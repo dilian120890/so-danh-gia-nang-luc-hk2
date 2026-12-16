@@ -24,6 +24,10 @@ Khi sửa `Code.gs`, cô chọn **Triển khai → Quản lý triển khai → C
 
 Trong tab **Cài đặt**, bấm **Tạo và chép link mở nhanh**. Gửi link đó cho chính mình rồi mở một lần trên máy mới: máy tự nối với Google Sheet và nhớ cho các lần sau. Link chứa mã bí mật, nên chỉ gửi cho chính mình.
 
+## Khóa dữ liệu bằng mật khẩu
+
+Trang app công khai chỉ có giao diện. Link Web app được gắn sẵn trong index.html (DEFAULT_URL), nhưng dữ liệu chỉ mở được khi nhập đúng mật khẩu (TOKEN trong Code.gs). Mỗi máy nhập một lần là nhớ; nút **Khóa app trên máy này** trong Cài đặt để máy quên mật khẩu.
+
 ## Chạy app
 
 Mở `index.html` qua một máy chủ web (ví dụ GitHub Pages). Mở trực tiếp tệp trên máy sẽ không tải được `crit.json`.

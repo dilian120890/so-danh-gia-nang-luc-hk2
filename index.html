@@ -86,10 +86,18 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 details summary{cursor:pointer;color:var(--ht);font-size:14px;font-weight:600;min-height:32px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:8;display:flex;align-items:center;justify-content:center;padding:16px}
+#lock[hidden]{display:none}
+#lock .card{max-width:420px;width:100%}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="lock" hidden><div class="card"><h2 style="margin-top:0">Mở dữ liệu của cô</h2>
+<p>Nhập mật khẩu (giống dòng TOKEN trong Code.gs). Máy này sẽ nhớ, lần sau không phải nhập lại.</p>
+<label for="lock-pw">Mật khẩu</label><input id="lock-pw" type="password" autocomplete="current-password">
+<div class="row" style="margin-top:12px"><button class="btn" id="lock-go">Mở khóa</button></div>
+<p class="muted" id="lock-msg"></p></div></div>
 <header>
 <h1>Sổ đánh giá năng lực HK2</h1>
 <p>Tick theo tiêu chí từng tiết · Tự ghép nhận xét · Tổng hợp phẩm chất, năng lực qua mọi môn</p>
@@ -161,9 +169,11 @@ details summary{cursor:pointer;color:var(--ht);font-size:14px;font-weight:600;mi
 <div class="card">
 <p>Dữ liệu (lớp, học sinh, kết quả chấm, ghi chú) lưu vào Google Sheet của cô qua Apps Script. Khi chưa nối, app lưu tạm trên trình duyệt của máy này.</p>
 <label for="g-url">Địa chỉ Web app của Apps Script (kết thúc bằng /exec)</label><input id="g-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
-<label for="g-token" style="margin-top:10px">Mã bí mật (giống TOKEN trong Code.gs)</label><input id="g-token" type="password" autocomplete="off">
+<label for="g-token" style="margin-top:10px">Mật khẩu (giống TOKEN trong Code.gs)</label><input id="g-token" type="password" autocomplete="off">
 <div class="row" style="margin-top:12px"><button class="btn" id="g-save">Lưu và kiểm tra kết nối</button><button class="btn ghost" id="g-push">Chuyển dữ liệu tạm trên máy lên Google Sheet</button></div>
 <p class="muted" id="g-msg"></p>
+<div class="row"><button class="btn ghost" id="g-lock">Khóa app trên máy này</button></div>
+<p class="muted">Dùng khi cô mượn máy ở trường: máy quên mật khẩu, lần sau phải nhập lại mới xem được dữ liệu.</p>
 </div>
 <div class="card"><h3>Mở trên máy khác không cần nhập lại</h3>
 <p>Bấm nút dưới để tạo link mở nhanh. Cô gửi link này cho chính mình (Zalo "Cloud của tôi", Gmail gửi cho mình), rồi mở link một lần trên máy mới. Máy đó tự nối với Google Sheet và tự nhớ cho các lần sau.</p>
@@ -218,6 +228,9 @@ const clsOpts=(sel,none)=>(none?`<option value="">${none}</option>`:'')+clsList(
 
 /* ---------- lưu trữ: Google Sheet qua Apps Script, hoặc tạm trên máy ---------- */
 let CFG={url:'',token:''};try{Object.assign(CFG,JSON.parse(localStorage.getItem('sdg-cfg')||'{}'))}catch(e){}
+/* Link Web app gắn sẵn (không phải mật khẩu). Dữ liệu chỉ mở được khi nhập đúng mật khẩu. */
+const DEFAULT_URL='https://script.google.com/macros/s/AKfycby--nlIh3epQYm1voOTDkIhFUWShjBCbQ9lH-gyfTjzCr2-gkigekjflOCkSi5zSCYKIA/exec';
+if(!CFG.url&&DEFAULT_URL)CFG.url=DEFAULT_URL;
 const LSget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
 const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 let queue=LSget('sdg-queue',[]);let flushing=false;
@@ -452,6 +465,13 @@ $('#g-link').onclick=()=>{if(!CFG.url||!CFG.token){$('#g-msg').textContent='Cô 
  const link=location.origin+location.pathname+'#ket-noi='+encodeURIComponent(JSON.stringify({u:CFG.url,t:CFG.token}));
  const o=$('#g-linkout');o.value=link;o.hidden=false;o.select();
  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>toast('Đã chép link mở nhanh'),()=>toast('Cô bôi đen ô link để chép'))};
+$('#g-lock').onclick=()=>{CFG={url:CFG.url,token:''};LSset('sdg-cfg',CFG);location.reload()};
+function unlock(){return new Promise(done=>{const L=$('#lock'),pw=$('#lock-pw'),msg=$('#lock-msg');L.hidden=false;pw.value='';pw.focus();
+ const go=async()=>{const t=pw.value.trim();if(!t){msg.textContent='Cô nhập mật khẩu';return}
+  msg.textContent='Đang kiểm tra…';const old=CFG.token;CFG.token=t;
+  try{await api({action:'ping'});LSset('sdg-cfg',CFG);L.hidden=true;msg.textContent='';done()}
+  catch(e){CFG.token=old;msg.textContent=e.message==='token'?'Mật khẩu chưa đúng, cô thử lại.':'Chưa kết nối được Google Sheet, cô kiểm tra mạng rồi thử lại.'}};
+ $('#lock-go').onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()}})}
 function readHashCfg(){const m=location.hash.match(/^#ket-noi=(.+)$/);if(!m)return false;
  history.replaceState(null,'',location.pathname+location.search);
  try{const o=JSON.parse(decodeURIComponent(m[1]));
@@ -490,6 +510,7 @@ function render(soft){if(!P.length)return;
  $('#status').textContent=`Bộ tiêu chí: ${P.length} môn – khối, ${n} tiết. Đang mở dữ liệu của cô…`;
  const fromLink=readHashCfg();
  show(S.view);setSync();
+ if(CFG.url&&!CFG.token){$('#status').textContent='Đang chờ mật khẩu để mở dữ liệu…';await unlock()}
  if(fromLink){try{await api({action:'ping'});toast('Máy này đã nối với Google Sheet của cô')}catch(e){toast(e.message==='token'?'Mã bí mật trong link không khớp, cô tạo lại link':'Chưa kết nối được, cô kiểm tra mục Cài đặt')}}
  await loadClasses();flush();
 })();
