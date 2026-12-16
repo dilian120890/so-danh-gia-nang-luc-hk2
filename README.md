@@ -20,6 +20,10 @@ Khi chưa nối Google Sheet, app lưu tạm trên trình duyệt của máy đa
 
 Khi sửa `Code.gs`, cô chọn **Triển khai → Quản lý triển khai → Chỉnh sửa → Phiên bản mới** để địa chỉ Web app giữ nguyên.
 
+## Mở trên máy khác không cần nhập lại
+
+Trong tab **Cài đặt**, bấm **Tạo và chép link mở nhanh**. Gửi link đó cho chính mình rồi mở một lần trên máy mới: máy tự nối với Google Sheet và nhớ cho các lần sau. Link chứa mã bí mật, nên chỉ gửi cho chính mình.
+
 ## Chạy app
 
 Mở `index.html` qua một máy chủ web (ví dụ GitHub Pages). Mở trực tiếp tệp trên máy sẽ không tải được `crit.json`.

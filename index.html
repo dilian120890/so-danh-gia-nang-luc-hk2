@@ -165,6 +165,11 @@ details summary{cursor:pointer;color:var(--ht);font-size:14px;font-weight:600;mi
 <div class="row" style="margin-top:12px"><button class="btn" id="g-save">Lưu và kiểm tra kết nối</button><button class="btn ghost" id="g-push">Chuyển dữ liệu tạm trên máy lên Google Sheet</button></div>
 <p class="muted" id="g-msg"></p>
 </div>
+<div class="card"><h3>Mở trên máy khác không cần nhập lại</h3>
+<p>Bấm nút dưới để tạo link mở nhanh. Cô gửi link này cho chính mình (Zalo "Cloud của tôi", Gmail gửi cho mình), rồi mở link một lần trên máy mới. Máy đó tự nối với Google Sheet và tự nhớ cho các lần sau.</p>
+<div class="row"><button class="btn" id="g-link">Tạo và chép link mở nhanh</button></div>
+<input id="g-linkout" readonly style="margin-top:10px" hidden>
+<p class="muted">Link này chứa mã bí mật: ai có link cũng đọc, ghi được dữ liệu. Cô chỉ gửi cho chính mình, không gửi vào nhóm hay cho người khác.</p></div>
 <div class="card"><h3>Cách nối lần đầu</h3><ol>
 <li>Tạo một Google Sheet mới, chọn Tiện ích mở rộng → Apps Script.</li>
 <li>Dán toàn bộ nội dung tệp Code.gs (trong kho GitHub) vào, đổi dòng TOKEN thành mã bí mật của cô, bấm Lưu.</li>
@@ -443,6 +448,15 @@ $('#g-save').onclick=async()=>{const url=$('#g-url').value.trim(),token=$('#g-to
  $('#g-msg').textContent='Đang kiểm tra…';
  try{await api({action:'ping'});LSset('sdg-cfg',CFG);$('#g-msg').textContent='Kết nối được. Từ giờ dữ liệu lưu vào Google Sheet của cô.';marksFor='';loadClasses()}
  catch(e){CFG=old;$('#g-msg').textContent=e.message==='token'?'Mã bí mật chưa khớp với TOKEN trong Code.gs.':'Chưa kết nối được. Cô kiểm tra địa chỉ Web app và quyền truy cập Bất kỳ ai.'}};
+$('#g-link').onclick=()=>{if(!CFG.url||!CFG.token){$('#g-msg').textContent='Cô nối Google Sheet ở trên trước, rồi mới tạo link mở nhanh.';return}
+ const link=location.origin+location.pathname+'#ket-noi='+encodeURIComponent(JSON.stringify({u:CFG.url,t:CFG.token}));
+ const o=$('#g-linkout');o.value=link;o.hidden=false;o.select();
+ (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>toast('Đã chép link mở nhanh'),()=>toast('Cô bôi đen ô link để chép'))};
+function readHashCfg(){const m=location.hash.match(/^#ket-noi=(.+)$/);if(!m)return false;
+ history.replaceState(null,'',location.pathname+location.search);
+ try{const o=JSON.parse(decodeURIComponent(m[1]));
+  if(!o.u||!o.t||!/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u))throw 0;
+  CFG={url:o.u,token:o.t};LSset('sdg-cfg',CFG);return true}catch(e){toast('Link mở nhanh không đúng, cô tạo lại link trong mục Cài đặt');return false}}
 $('#g-push').onclick=()=>{if(!CFG.url){$('#g-msg').textContent='Cô nối Google Sheet trước.';return}
  const kv=localKV();const ents=Object.entries(kv);if(!ents.length){$('#g-msg').textContent='Không có dữ liệu tạm trên máy này.';return}
  for(const [key,v] of ents)enqueue({action:'put',kind:v.kind,key,classId:v.classId||'',data:v.data});
@@ -474,7 +488,9 @@ function render(soft){if(!P.length)return;
  try{await loadCrit()}catch(e){$('#status').textContent='Không tải được bộ tiêu chí. Cô tải lại trang.';return}
  const n=P.reduce((a,p)=>a+p.L.length,0);
  $('#status').textContent=`Bộ tiêu chí: ${P.length} môn – khối, ${n} tiết. Đang mở dữ liệu của cô…`;
+ const fromLink=readHashCfg();
  show(S.view);setSync();
+ if(fromLink){try{await api({action:'ping'});toast('Máy này đã nối với Google Sheet của cô')}catch(e){toast(e.message==='token'?'Mã bí mật trong link không khớp, cô tạo lại link':'Chưa kết nối được, cô kiểm tra mục Cài đặt')}}
  await loadClasses();flush();
 })();
 }
