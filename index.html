@@ -236,7 +236,10 @@ const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 let queue=LSget('sdg-queue',[]);let flushing=false;
 async function api(params){const u=new URL(CFG.url);for(const [k,v] of Object.entries({...params,token:CFG.token}))u.searchParams.set(k,v);
  const r=await fetch(u.toString());const j=await r.json();if(!j.ok)throw new Error(j.error||'loi');return j}
-async function post(body){const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:CFG.token})});
+function viewOf(m){const L=m&&LI[m.lessonId];if(!L)return null;
+ return {progName:PI[L.p]?.n||L.p,bai:`Tuần ${L.w} · Tiết ${L.t} · ${L.b}`,crit:L.c.map(x=>[x.id,`${x.code} ${x.d}`.slice(0,90)])}}
+async function post(body){if(body.kind==='mark'&&body.action==='put'){const v=viewOf(body.data);if(v)body={...body,view:v}}
+const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:CFG.token})});
  const j=await r.json();if(!j.ok)throw new Error(j.error||'loi');return j}
 function localKV(){return LSget('sdg-local',{})}
 async function listItems(kind,classId){

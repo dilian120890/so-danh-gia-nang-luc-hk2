@@ -33,3 +33,10 @@ Trang app công khai chỉ có giao diện. Link Web app được gắn sẵn tr
 Mở `index.html` qua một máy chủ web (ví dụ GitHub Pages). Mở trực tiếp tệp trên máy sẽ không tải được `crit.json`.
 
 Kho này không chứa tên học sinh: danh sách lớp và kết quả chỉ nằm trong Google Sheet của giáo viên.
+
+## Mỗi lớp – môn một tab trong Google Sheet
+Từ bản này, mỗi lần cô chấm, Sheet tự có tab tên "Tên lớp - Tên môn" (ví dụ "Lớp 4A - Khoa học 4").
+Hàng là học sinh, mỗi buổi chấm là một nhóm cột: tiêu chí đã chấm (CHT/HT/HTT, tô màu) và cột Ghi chú.
+Tab DuLieu vẫn là dữ liệu gốc của app, cô đừng sửa tay. Tab ẩn _Nhan giữ tên bài và tên tiêu chí.
+Menu Sổ đánh giá > Làm mới các bảng lớp – môn dựng lại toàn bộ các tab khi cần.
+Sau khi dán Code.gs mới: Triển khai > Quản lý các lần triển khai > bút chì > Phiên bản: Phiên bản mới > Triển khai. Link /exec giữ nguyên.
